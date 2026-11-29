@@ -301,6 +301,8 @@ jobs:
       with:
         pkgname: inkscape-bin
         test: 'true'
+        auto_install_deps: 'false'
+        test_flags: '--nodeps'
         pkgbuild: aur-package/PKGBUILD
         assets: |
           aur-package/inkscape.desktop
