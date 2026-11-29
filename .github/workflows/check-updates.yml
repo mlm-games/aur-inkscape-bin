@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     
     - name: Check for latest Inkscape stable version and AppImage URL
       id: check
@@ -60,7 +60,15 @@ jobs:
         # GitLab API (reliable from GHA)
         echo "Trying GitLab API..."
         TAGS_JSON="$(fetch "https://gitlab.com/api/v4/projects/3472737/repository/tags?per_page=30")"
-        LATEST_VERSION="$(echo "$TAGS_JSON" | grep -oP '"name":\s*"INKSCAPE_\K[0-9]+_[0-9]+(?:_[0-9]+)?' | head -1 | tr '_' '.' || true)"
+        if [[ -n "$TAGS_JSON" ]]; then
+          LATEST_VERSION="$(jq -r '
+            [ .[] | .name
+              | select(test("^INKSCAPE_[0-9]+_[0-9]+(_[0-9]+)?$"))
+              | sub("^INKSCAPE_"; "")
+              | gsub("_"; ".")
+            ][0] // empty
+          ' <<<"$TAGS_JSON" 2>/dev/null || true)"
+        fi
 
         if [[ -n "$LATEST_VERSION" ]]; then
           VERSION_SOURCE="GitLab API"
@@ -209,7 +217,19 @@ jobs:
         pkgdesc="Professional vector graphics editor - Prebuilt AppImage"
         arch=('x86_64')
         url="https://inkscape.org"
-        license=('GPL-2.0-or-later')
+        license=('GPL-3.0-or-later'
+                 'GPL-2.0-or-later'
+                 'LGPL-2.1-or-later'
+                 'LGPL-3.0-or-later'
+                 'MPL-1.1'
+                 'MPL-2.0'
+                 'MIT'
+                 'Apache-2.0'
+                 'BSD-2-Clause'
+                 'BSD-3-Clause'
+                 'CC0-1.0'
+                 'Zlib'
+                 'PSF-2.0')
         depends=('fuse2' 'hicolor-icon-theme')
         optdepends=('python: for extensions'
                     'python-numpy: for some extensions'
@@ -228,7 +248,11 @@ jobs:
         
         prepare() {
             chmod +x "inkscape-${pkgver}.AppImage"
-            ./inkscape-${pkgver}.AppImage --appimage-extract >/dev/null 2>&1 || true
+            ./inkscape-${pkgver}.AppImage --appimage-extract >/dev/null 2>&1
+            if [[ ! -f "$srcdir/squashfs-root/AppRun" ]] || [[ ! -d "$srcdir/squashfs-root/usr/share/icons/hicolor" ]]; then
+                echo "AppImage extraction failed: expected bundled files are missing" >&2
+                return 1
+            fi
         }
         
         package() {
@@ -273,9 +297,10 @@ jobs:
     
     - name: Publish to AUR
       if: steps.check.outputs.update_needed == 'true'
-      uses: mlm-games/aur-deploy-action@master
+      uses: mlm-games/aur-deploy-action@e51a15b13f8f56702ada5be52c77a1579f9ea81a
       with:
         pkgname: inkscape-bin
+        test: 'true'
         pkgbuild: aur-package/PKGBUILD
         assets: |
           aur-package/inkscape.desktop
