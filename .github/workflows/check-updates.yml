@@ -303,6 +303,7 @@ jobs:
         test: 'true'
         auto_install_deps: 'false'
         test_flags: '--nodeps'
+        post_process: 'rm -rf /tmp/local-repo/src /tmp/local-repo/pkg /tmp/local-repo/*.pkg.tar.*'
         pkgbuild: aur-package/PKGBUILD
         assets: |
           aur-package/inkscape.desktop
